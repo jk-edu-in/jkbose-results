@@ -838,7 +838,7 @@
       });
 
       if (!response.ok) {
-        throw new Error("The student data file could not be reached (HTTP " + response.status + ").");
+        throw new Error("Result Will be Available Shortly");
       }
 
       const jsonData = await response.json();
@@ -853,7 +853,7 @@
       errorMsg.textContent = "";
     } catch (error) {
       studentsLoadError = error && error.message ? error.message : "Unknown data-loading error.";
-      errorMsg.textContent = "Unable to load results. " + studentsLoadError + " Please check the data URL and try again.";
+      errorMsg.textContent = "Result Will be Available Shortly";
       console.error("JKBOSE student data loading error:", error);
     } finally {
       studentsLoading = false;
