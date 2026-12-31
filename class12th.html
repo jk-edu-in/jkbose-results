@@ -562,6 +562,11 @@
           </tr>
 
           <tr>
+            <td>School</td>
+            <td id="cardSchool"></td>
+          </tr>
+
+          <tr>
             <td>Examination</td>
             <td>Higher Secondary School Examination (Part-II) </td>
           </tr>
@@ -575,8 +580,12 @@
            <td>2 January 2027</td>
          </tr>
           <tr>
-            <td>Result</td>
+            <td>Result / Division</td>
             <td id="cardResult" class="result-value"></td>
+          </tr>
+          <tr id="teRow" style="display:none;">
+            <td>TE Marks</td>
+            <td id="cardTE"></td>
           </tr>
         </tbody>
       </table>
@@ -647,41 +656,112 @@
     return value.trim().toUpperCase().replace(/\s+/g, " ");
   }
 
-  /* LOAD STUDENT DATA FROM GITHUB JSON */
+  /* LOAD AND PARSE STUDENT DATA FROM GITHUB JSON
+     Supported OCR format:
+     010206 Govt Higher Secondary Dethu Anantnag
+     301000000 STUDENT NAME 1st Div 362:TE 96
+  */
+  function expandDivision(raw) {
+    const value = (raw || "").trim().replace(/\s+/g, " ");
+    const upper = value.toUpperCase();
+
+    if (/^1ST\s*DIV/i.test(upper)) return "First Division";
+    if (/^2ND\s*DIV/i.test(upper)) return "Second Division";
+    if (/^3RD\s*DIV/i.test(upper)) return "Third Division";
+    if (/^DISTINC/i.test(upper)) return "Distinction";
+    if (/^REAP/i.test(upper)) return "Re-appear";
+    return value || "Not Available";
+  }
+
+  function parseStudentLine(line, schoolName, schoolCode) {
+    const rollMatch = line.match(/^\s*(\d{9})\s+(.+?)\s*$/);
+    if (!rollMatch) return null;
+
+    const roll = rollMatch[1];
+    const body = rollMatch[2].trim();
+
+    // Status words can be joined to the final name token in OCR output.
+    const statusMatch = /(1st\s*Div|2nd\s*Div|3rd\s*Div|Distinc\w*|Reap)/i.exec(body);
+    if (!statusMatch) return null;
+
+    const name = body.slice(0, statusMatch.index).replace(/\s+/g, " ").trim();
+    const tail = body.slice(statusMatch.index).trim();
+    if (!name || !/\p{L}/u.test(name)) return null;
+
+    const divisionMatch = /^(1st\s*Div|2nd\s*Div|3rd\s*Div|Distinc\w*|Reap)/i.exec(tail);
+    if (!divisionMatch) return null;
+
+    const rawDivision = divisionMatch[1];
+    const afterDivision = tail.slice(divisionMatch[0].length).trim();
+
+    // Re-appear codes (GN/SO/CH etc.) are retained exactly as supplied.
+    let remark = "";
+    if (/^Reap/i.test(rawDivision)) {
+      const codeMatch = afterDivision.match(/^([A-Z]{1,4})\b/i);
+      if (codeMatch) remark = codeMatch[1].toUpperCase();
+    }
+
+    // Total marks may be followed by :TE 96. A TE-only value is also supported.
+    const teMatch = tail.match(/(?:^|:)\s*TE\s*[:\-]?\s*(\d{1,3})\b/i);
+    const marksMatch = afterDivision.match(/(?:^|[\s:])(\d{1,3})(?=\s*(?::?\s*TE\b|$))/i);
+    const marks = !/^Reap/i.test(rawDivision) && marksMatch && Number(marksMatch[1]) <= 600 ? Number(marksMatch[1]) : null;
+    const teMarks = teMatch ? Number(teMatch[1]) : null;
+
+    const division = expandDivision(rawDivision);
+    const resultText = remark ? division + " (" + remark + ")" : division;
+
+    return {
+      roll: roll,
+      name: name,
+      school: schoolName || "School name not available",
+      schoolCode: schoolCode || "",
+      division: division,
+      remark: remark,
+      resultText: resultText,
+      marks: marks,
+      teMarks: teMarks
+    };
+  }
+
   function extractStudentsFromJSON(jsonData) {
     if (!Array.isArray(jsonData)) {
       throw new Error("The JSON file does not contain the expected page array.");
     }
 
     const extracted = new Map();
-
-    // Each JSON item contains OCR text in its "text" property.
-    // Example: 101000000 BAZILA KHURSHID Q-A1/487
-    const recordPattern = /(\d{9})\s+([\p{L}][\p{L}\p{M}\s.'’\-]*?)\s+(Q-[A-Z]\d\s*\/\s*\d{1,3}|NQ\s*\/(?:\s+[A-Z]{2})*|EXAM\s+CANCL\.?)/giu;
+    let currentSchool = "";
+    let currentSchoolCode = "";
 
     jsonData.forEach(function (page) {
       if (!page || typeof page.text !== "string" || !page.text.trim()) return;
 
-      const pageText = page.text.replace(/[\u00A0\u2007\u202F]/g, " ").replace(/\s+/g, " ");
-      recordPattern.lastIndex = 0;
-      let match;
+      const lines = page.text
+        .replace(/[\u00A0\u2007\u202F]/g, " ")
+        .split(/\r?\n/)
+        .map(function (line) { return line.replace(/\s+/g, " ").trim(); })
+        .filter(Boolean);
 
-      while ((match = recordPattern.exec(pageText)) !== null) {
-        const roll = match[1].trim();
-        const name = match[2].replace(/\s+/g, " ").trim();
-        let result = match[3].toUpperCase().replace(/\s+/g, " ").trim();
-        result = result.replace(/\s*\/\s*/g, "/");
-
-        // Ignore malformed OCR fragments while retaining normal student names.
-        if (!/^\d{9}$/.test(roll)) continue;
-        if (!name || !/\p{L}/u.test(name) || /\d/.test(name)) continue;
-        if (!/^[\p{L}\p{M} .’'\-]+$/u.test(name)) continue;
-
-        // Keep the first occurrence if a roll number is repeated in the source.
-        if (!extracted.has(roll)) {
-          extracted.set(roll, [roll, name, result]);
+      lines.forEach(function (line) {
+        // School heading: six-digit institution code followed by its name.
+        const schoolMatch = line.match(/^(\d{6})\s+(.+)$/);
+        if (schoolMatch && !/^\d{9}\b/.test(line)) {
+          currentSchoolCode = schoolMatch[1];
+          currentSchool = schoolMatch[2].trim();
+          return;
         }
-      }
+
+        // A standalone six-digit school code can precede its name on another line.
+        const codeOnly = line.match(/^(\d{6})$/);
+        if (codeOnly) {
+          currentSchoolCode = codeOnly[1];
+          return;
+        }
+
+        const student = parseStudentLine(line, currentSchool, currentSchoolCode);
+        if (student && !extracted.has(student.roll)) {
+          extracted.set(student.roll, student);
+        }
+      });
     });
 
     return Array.from(extracted.values());
@@ -838,65 +918,41 @@
     }, 900);
   }
 
-  /* PARSE RESULT DATA */
-  function getResultInfo(rawResult) {
-    const value = (rawResult || "").trim().toUpperCase();
-
-    if (value.startsWith("Q-")) {
-      const parts = value.split("/");
-      const category = parts[0].trim();
-      const scoreText = parts.length > 1 ? parts[1].trim() : "";
-      const score = /^\d+$/.test(scoreText) ? Number(scoreText) : null;
-
-      return {
-        category: category,
-        status: "Qualified",
-        score: score
-      };
-    }
-
-    if (value.startsWith("NQ")) {
-       return {
-         category: value.replace(/\s*\/\s*/g, " / ").trim(),
-         status: "Not Qualified",
-         score: null
-       };
-     }
-
-    return {
-      category: value || "N/A",
-      status: "Not Qualified",
-      score: null
-    };
-  }
-
-  /* DISPLAY RESULT CARD */
+  /* DISPLAY RESULT DETAILS */
   function showStudent(student) {
-    const result = getResultInfo(student[2]);
-
-    document.getElementById("cardName").textContent = student[1];
-    document.getElementById("cardRoll").textContent = student[0];
+    document.getElementById("cardName").textContent = student.name;
+    document.getElementById("cardRoll").textContent = student.roll;
+    document.getElementById("cardSchool").textContent =
+      student.schoolCode ? student.school + " (" + student.schoolCode + ")" : student.school;
 
     const resultElement = document.getElementById("cardResult");
-    resultElement.textContent = result.category + " (" + result.status + ")";
-    resultElement.classList.toggle("result-fail", result.status === "Not Qualified");
+    resultElement.textContent = student.resultText;
+    resultElement.classList.toggle("result-fail", student.division === "Re-appear");
 
     const scoreSection = document.getElementById("scoreSection");
     const scoreElement = document.getElementById("cardScore");
-
-    if (result.score !== null) {
-      scoreElement.textContent = result.score + "/500";
+    if (student.marks !== null) {
+      scoreElement.textContent = student.marks + " Marks";
       scoreSection.style.display = "block";
     } else {
       scoreElement.textContent = "";
       scoreSection.style.display = "none";
     }
 
+    const teRow = document.getElementById("teRow");
+    const teElement = document.getElementById("cardTE");
+    if (student.teMarks !== null) {
+      teElement.textContent = student.teMarks;
+      teRow.style.display = "";
+    } else {
+      teElement.textContent = "";
+      teRow.style.display = "none";
+    }
+
     searchView.style.display = "none";
     nameResultsView.style.display = "none";
     resultView.style.display = "block";
     currentView = "result";
-
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -911,13 +967,24 @@
       item.setAttribute("role", "button");
 
       const studentName = document.createElement("strong");
-      studentName.textContent = student[1];
+      studentName.textContent = student.name;
 
       const studentRoll = document.createElement("span");
       studentRoll.className = "student-roll";
-      studentRoll.textContent = student[0];
+      studentRoll.textContent = student.roll;
 
-      item.appendChild(studentName);
+      const studentInfo = document.createElement("div");
+      studentInfo.style.minWidth = "0";
+      studentInfo.appendChild(studentName);
+
+      const schoolLine = document.createElement("small");
+      schoolLine.style.display = "block";
+      schoolLine.style.marginTop = "4px";
+      schoolLine.style.color = "#666";
+      schoolLine.textContent = student.school || "School name not available";
+      studentInfo.appendChild(schoolLine);
+
+      item.appendChild(studentInfo);
       item.appendChild(studentRoll);
 
       function selectStudent() {
@@ -985,7 +1052,7 @@
 
     if (roll) {
       const student = students.find(function (item) {
-        return item[0] === roll;
+        return item.roll === roll;
       });
 
       if (!student) {
@@ -1004,7 +1071,7 @@
 
     if (name) {
       const matches = students.filter(function (item) {
-        return normalize(item[1]).includes(name);
+        return normalize(item.name).includes(name);
       });
 
       if (!matches.length) {
