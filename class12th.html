@@ -651,7 +651,9 @@
     return value.trim().toUpperCase().replace(/\s+/g, " ");
   }
 
-  /* CLASS 12 RESULT PARSER: OCR text is flattened inside each page.text value. */
+  /* CLASS 12 RESULT PARSER
+     Student identifiers are exactly 9 digits; school identifiers are exactly 6 digits.
+     A school heading is never included in a student's name. */
   function extractStudentsFromJSON(jsonData) {
     if (!Array.isArray(jsonData)) {
       throw new Error("Expected the JSON file to contain an array of pages.");
@@ -660,112 +662,112 @@
     const extracted = new Map();
     let activeSchool = "School name not available";
     let activeSchoolCode = "";
-
+    const clean = value => String(value || "")
+      .replace(/[\u00A0\u2007\u202F]/g, " ")
+      .replace(/\s+/g, " ").trim();
     const rollRegex = /\b(\d{9})\b/g;
     const schoolCodeRegex = /\b(\d{6})\b/g;
-    const clean = value => String(value || "").replace(/[\u00A0\u2007\u202F]/g, " ").replace(/\s+/g, " ").trim();
+    const schoolWords = /\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss|institution)\b/i;
 
-    function readSchoolMarker(raw) {
-      let text = clean(raw).replace(/\(\s*\d+\s*\)/g, " ");
-      if (!text) return;
-      const codeMatches = Array.from(text.matchAll(schoolCodeRegex));
-      if (!codeMatches.length) return;
-      const last = codeMatches[codeMatches.length - 1];
-      const code = last[1];
-      let nameText = text.replace(/\b\d{6}\b/g, " ").replace(/\b(?:PAGE|P\.)\s*\d+\b/gi, " ");
-      nameText = clean(nameText);
-      if (/\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss|institution)\b/i.test(nameText)) {
-        activeSchool = nameText;
-        activeSchoolCode = code;
-      } else if (nameText && /\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss)\b/i.test(activeSchool)) {
-        activeSchoolCode = code;
-      } else {
-        activeSchoolCode = code;
-      }
+    function schoolNameFrom(text) {
+      return clean(text)
+        .replace(/\b\d{6}\b/g, " ")
+        .replace(/\b(?:PAGE|P\.)\s*\d+\b/gi, " ")
+        .replace(/[|:;,.\-]+/g, " ")
+        .replace(/\s+/g, " ").trim();
+    }
+
+    function updateSchoolFromHeader(raw) {
+      const header = clean(raw).replace(/\(\s*\d+\s*\)/g, " ");
+      const codes = Array.from(header.matchAll(schoolCodeRegex));
+      if (!codes.length) return;
+      const codeMatch = codes[codes.length - 1];
+      const name = schoolNameFrom(header);
+      activeSchoolCode = codeMatch[1];
+      if (name && schoolWords.test(name)) activeSchool = name;
     }
 
     jsonData.forEach(function (page) {
       if (!page || typeof page.text !== "string" || !page.text.trim()) return;
       const pageText = clean(page.text);
-      const rollMatches = Array.from(pageText.matchAll(rollRegex));
-      if (!rollMatches.length) {
-        readSchoolMarker(pageText);
+      const rolls = Array.from(pageText.matchAll(rollRegex));
+      if (!rolls.length) {
+        updateSchoolFromHeader(pageText);
         return;
       }
 
-      // Any school heading before the first roll applies to the first record.
-      readSchoolMarker(pageText.slice(0, rollMatches[0].index));
+      // A heading before the first 9-digit roll belongs to the first student.
+      updateSchoolFromHeader(pageText.slice(0, rolls[0].index));
 
-      rollMatches.forEach(function (rollMatch, index) {
+      rolls.forEach(function (rollMatch, index) {
         const roll = rollMatch[1];
-        const segmentStart = rollMatch.index + rollMatch[0].length;
-        const segmentEnd = index + 1 < rollMatches.length ? rollMatches[index + 1].index : pageText.length;
-        const segment = clean(pageText.slice(segmentStart, segmentEnd));
+        const from = rollMatch.index + rollMatch[0].length;
+        const to = index + 1 < rolls.length ? rolls[index + 1].index : pageText.length;
+        const segment = clean(pageText.slice(from, to));
 
-        // School headings are commonly printed between the last student of one
-        // school and the first student of the next school, in either code order.
-        const schoolCodeMatches = Array.from(segment.matchAll(schoolCodeRegex));
-        let studentText = segment;
-        let nextSchool = activeSchool;
-        let nextSchoolCode = activeSchoolCode;
-        if (schoolCodeMatches.length) {
-          const markerIndex = schoolCodeMatches[0].index;
-          const beforeCode = clean(segment.slice(0, markerIndex));
-          const afterCode = clean(segment.slice(markerIndex + 6));
-          const possibleHeading = [beforeCode, afterCode].filter(Boolean).join(" ");
-          if (/\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss)\b/i.test(possibleHeading)) {
-            nextSchool = clean(possibleHeading);
-          }
-          nextSchoolCode = schoolCodeMatches[0][1];
-          studentText = beforeCode;
-        }
-
-        // A record has a division/result token; TE figures are source annotations,
-        // not a separate result field, and are intentionally discarded.
-        const statusMatch = studentText.match(/\b(Distinc(?:tion)?|1st\s*Div|2nd\s*Div|3rd\s*Div|Reap)\b/i);
+        // Find the student's result token first. Everything before it is the name;
+        // this prevents a following school heading from being appended to the name.
+        const statusMatch = segment.match(/\b(Distinc(?:tion)?|1st\s*Div|2nd\s*Div|3rd\s*Div|Reap)\b/i);
         if (!statusMatch) return;
-        const statusIndex = statusMatch.index;
-        let name = clean(studentText.slice(0, statusIndex));
-        name = name.replace(/^[\s:;,.]+|[\s:;,.]+$/g, "");
-        name = name.replace(/\s+/g, " ");
+
+        let name = clean(segment.slice(0, statusMatch.index))
+          .replace(/^[\s:;,.|]+|[\s:;,.|]+$/g, "");
+        name = clean(name.replace(/\b\d{6}\b/g, " "));
         if (!name || !/[A-Za-z\p{L}]/u.test(name)) return;
 
-        const tail = clean(studentText.slice(statusIndex));
-        const normalizedStatus = statusMatch[1].toUpperCase().replace(/\s+/g, " ");
-        let division = "";
+        const tail = segment.slice(statusMatch.index);
+        const statusToken = statusMatch[1].toUpperCase().replace(/\s+/g, " ");
+        let division;
         let marks = null;
-        let reapCodes = "";
+        if (statusToken.startsWith("DISTINC")) division = "Distinction";
+        else if (statusToken === "1ST DIV") division = "First Division";
+        else if (statusToken === "2ND DIV") division = "Second Division";
+        else if (statusToken === "3RD DIV") division = "Third Division";
+        else division = "Re-appear";
 
-        if (normalizedStatus.startsWith("DISTINC")) division = "Distinction";
-        else if (normalizedStatus === "1ST DIV") division = "First Division";
-        else if (normalizedStatus === "2ND DIV") division = "Second Division";
-        else if (normalizedStatus === "3RD DIV") division = "Third Division";
-        else {
-          division = "Re-appear";
-          const reapTail = tail.slice(statusMatch[0].length).replace(/:\s*TE\s*\d+/gi, " ").trim();
-          reapCodes = (reapTail.match(/\b(?:GN|UD|SO|CH|HY|GG|ED|HE|EO|ES|PH|BI|PD|PO|MH)\b/gi) || []).join(" ");
-          if (reapCodes) division += " (" + reapCodes + ")";
-        }
+        // Remove the result label, TE annotation and any following school marker
+        // before reading marks/re-appear codes.
+        let afterStatus = clean(tail.slice(statusMatch[0].length));
+        afterStatus = afterStatus.replace(/:\s*TE\s*\d+/gi, " ");
+        const codeMatches = Array.from(segment.matchAll(schoolCodeRegex));
+        const schoolCode = codeMatches.length ? codeMatches[0][1] : "";
 
-        if (division !== "Re-appear") {
-          const afterStatus = tail.slice(statusMatch[0].length).replace(/:\s*TE\s*\d+/gi, " ");
+        if (division === "Re-appear") {
+          const reapArea = afterStatus.split(/\b\d{6}\b/)[0];
+          const reapCodes = (reapArea.match(/\b(?:GN|UD|SO|CH|HY|GG|ED|HE|EO|ES|PH|BI|PD|PO|MH)\b/gi) || []);
+          if (reapCodes.length) division += " (" + [...new Set(reapCodes)].join(" ") + ")";
+        } else {
           const markMatch = afterStatus.match(/\b(\d{2,3})\b/);
-          if (markMatch) marks = Number(markMatch[1]);
+          if (markMatch) {
+            const value = Number(markMatch[1]);
+            if (value >= 0 && value <= 500) marks = value;
+          }
         }
 
         if (!extracted.has(roll)) {
           extracted.set(roll, {
-            roll: roll,
-            name: name,
-            division: division,
-            marks: marks,
+            roll,
+            name,
+            division,
+            marks,
             school: activeSchool,
             schoolCode: activeSchoolCode
           });
         }
-        // School marker found after this student's line belongs to the next record.
-        activeSchool = nextSchool;
-        activeSchoolCode = nextSchoolCode;
+
+        // School marker is metadata for the NEXT student, not the current one.
+        if (schoolCode) {
+          const codeAt = segment.search(/\b\d{6}\b/);
+          const afterResult = clean(segment.slice(statusMatch.index + statusMatch[0].length));
+          const withoutResultNumbers = afterResult
+            .replace(/:\s*TE\s*\d+/gi, " ")
+            .replace(/\b\d{2,3}\b/g, " ");
+          const markerTail = codeAt >= 0 ? clean(segment.slice(codeAt)) : withoutResultNumbers;
+          const markerHead = codeAt >= 0 ? clean(afterResult.slice(0, Math.max(0, afterResult.search(/\b\d{6}\b/)))) : "";
+          const candidate = schoolNameFrom(markerTail) || schoolNameFrom(markerHead);
+          activeSchoolCode = schoolCode;
+          if (candidate && schoolWords.test(candidate)) activeSchool = candidate;
+        }
       });
     });
 
@@ -938,7 +940,7 @@
     const scoreSection = document.getElementById("scoreSection");
     const scoreElement = document.getElementById("cardScore");
     if (student.marks !== null && student.marks !== undefined) {
-      scoreElement.textContent = "Total Marks: " + student.marks;
+      scoreElement.textContent = student.marks + "/500";
       scoreSection.style.display = "block";
     } else {
       scoreElement.textContent = "";
