@@ -462,7 +462,7 @@
         <tr>
           <td class="text-right">Enter Roll No</td>
           <td>
-            <input type="text" maxlength="10" id="txtrollno" class="form-control" placeholder="Roll Number" autocomplete="off">
+            <input type="text" maxlength="9" id="txtrollno" class="form-control" placeholder="Roll Number" autocomplete="off">
           </td>
         </tr>
 
@@ -520,7 +520,7 @@
     <div class="exam-header list-header">
       <img src="https://developerdragonpanda.github.io/JKBOSE-Results/JKBOSE%20Results%20-%20Icon.png" alt="JKBOSE Results">
 
-      <div class="exam-name">HIGHER SECONDARY SCHOOL EXAMINATION (PART-II)</div>
+      <div class="exam-name">HIGHER SECONDARY PART-II EXAMINATION</div>
       <div class="class-name">CLASS 12TH</div>
       <div class="session-name">Session Annual Regular Oct-Nov 2026</div>
     </div>
@@ -544,9 +544,9 @@
         <img src="https://developerdragonpanda.github.io/JKBOSE-Results/JKBOSE%20Logo.png" alt="JKBOSE">
 
         <div class="jkbose-name">JKBOSE</div>
-        <div class="exam-name">HIGHER SECONDARY SCHOOL EXAMINATION (PART-II)</div>
+        <div class="exam-name">HIGHER SECONDARY PART-II EXAMINATION</div>
         <div class="class-name">CLASS 12TH</div>
-        <div class="session-name">Session Annual Regular WZ Oct-Nov 2026</div>
+        <div class="session-name">Session Annual Regular Oct-Nov 2026</div>
       </div>
 
       <table class="student-details">
@@ -565,27 +565,22 @@
             <td>School</td>
             <td id="cardSchool"></td>
           </tr>
-
           <tr>
             <td>Examination</td>
-            <td>Higher Secondary School Examination (Part-II) </td>
+            <td>Higher Secondary Part-II Examination (Class 12th)</td>
           </tr>
 
           <tr>
             <td>Session</td>
-            <td>Class 12th - Annual Regular Oct-Nov 2026</td>
+            <td>Annual Regular Oct-Nov 2026</td>
           </tr>
           <tr>
            <td>Date of Result</td>
            <td>2 January 2027</td>
          </tr>
           <tr>
-            <td>Result / Division</td>
+            <td>Result</td>
             <td id="cardResult" class="result-value"></td>
-          </tr>
-          <tr id="teRow" style="display:none;">
-            <td>TE Marks</td>
-            <td id="cardTE"></td>
           </tr>
         </tbody>
       </table>
@@ -622,7 +617,7 @@
   "use strict";
 
   // Student records are loaded from the JSON file published in this repository.
-  const STUDENT_JSON_URL = "https://jkbose-jk-edu-in.github.io/jkbose-results/converted.json";
+  const STUDENT_JSON_URL = "https://jk-edu-in.github.io/jkbose-results/converted.json";
   let students = [];
   let studentsLoaded = false;
   let studentsLoading = false;
@@ -656,111 +651,121 @@
     return value.trim().toUpperCase().replace(/\s+/g, " ");
   }
 
-  /* LOAD AND PARSE STUDENT DATA FROM GITHUB JSON
-     Supported OCR format:
-     010206 Govt Higher Secondary Dethu Anantnag
-     301000000 STUDENT NAME 1st Div 362:TE 96
-  */
-  function expandDivision(raw) {
-    const value = (raw || "").trim().replace(/\s+/g, " ");
-    const upper = value.toUpperCase();
-
-    if (/^1ST\s*DIV/i.test(upper)) return "First Division";
-    if (/^2ND\s*DIV/i.test(upper)) return "Second Division";
-    if (/^3RD\s*DIV/i.test(upper)) return "Third Division";
-    if (/^DISTINC/i.test(upper)) return "Distinction";
-    if (/^REAP/i.test(upper)) return "Re-appear";
-    return value || "Not Available";
-  }
-
-  function parseStudentLine(line, schoolName, schoolCode) {
-    const rollMatch = line.match(/^\s*(\d{9})\s+(.+?)\s*$/);
-    if (!rollMatch) return null;
-
-    const roll = rollMatch[1];
-    const body = rollMatch[2].trim();
-
-    // Status words can be joined to the final name token in OCR output.
-    const statusMatch = /(1st\s*Div|2nd\s*Div|3rd\s*Div|Distinc\w*|Reap)/i.exec(body);
-    if (!statusMatch) return null;
-
-    const name = body.slice(0, statusMatch.index).replace(/\s+/g, " ").trim();
-    const tail = body.slice(statusMatch.index).trim();
-    if (!name || !/\p{L}/u.test(name)) return null;
-
-    const divisionMatch = /^(1st\s*Div|2nd\s*Div|3rd\s*Div|Distinc\w*|Reap)/i.exec(tail);
-    if (!divisionMatch) return null;
-
-    const rawDivision = divisionMatch[1];
-    const afterDivision = tail.slice(divisionMatch[0].length).trim();
-
-    // Re-appear codes (GN/SO/CH etc.) are retained exactly as supplied.
-    let remark = "";
-    if (/^Reap/i.test(rawDivision)) {
-      const codeMatch = afterDivision.match(/^([A-Z]{1,4})\b/i);
-      if (codeMatch) remark = codeMatch[1].toUpperCase();
-    }
-
-    // Total marks may be followed by :TE 96. A TE-only value is also supported.
-    const teMatch = tail.match(/(?:^|:)\s*TE\s*[:\-]?\s*(\d{1,3})\b/i);
-    const marksMatch = afterDivision.match(/(?:^|[\s:])(\d{1,3})(?=\s*(?::?\s*TE\b|$))/i);
-    const marks = !/^Reap/i.test(rawDivision) && marksMatch && Number(marksMatch[1]) <= 600 ? Number(marksMatch[1]) : null;
-    const teMarks = teMatch ? Number(teMatch[1]) : null;
-
-    const division = expandDivision(rawDivision);
-    const resultText = remark ? division + " (" + remark + ")" : division;
-
-    return {
-      roll: roll,
-      name: name,
-      school: schoolName || "School name not available",
-      schoolCode: schoolCode || "",
-      division: division,
-      remark: remark,
-      resultText: resultText,
-      marks: marks,
-      teMarks: teMarks
-    };
-  }
-
+  /* CLASS 12 RESULT PARSER: OCR text is flattened inside each page.text value. */
   function extractStudentsFromJSON(jsonData) {
     if (!Array.isArray(jsonData)) {
-      throw new Error("The JSON file does not contain the expected page array.");
+      throw new Error("Expected the JSON file to contain an array of pages.");
     }
 
     const extracted = new Map();
-    let currentSchool = "";
-    let currentSchoolCode = "";
+    let activeSchool = "School name not available";
+    let activeSchoolCode = "";
+
+    const rollRegex = /\b(\d{9})\b/g;
+    const schoolCodeRegex = /\b(\d{6})\b/g;
+    const clean = value => String(value || "").replace(/[\u00A0\u2007\u202F]/g, " ").replace(/\s+/g, " ").trim();
+
+    function readSchoolMarker(raw) {
+      let text = clean(raw).replace(/\(\s*\d+\s*\)/g, " ");
+      if (!text) return;
+      const codeMatches = Array.from(text.matchAll(schoolCodeRegex));
+      if (!codeMatches.length) return;
+      const last = codeMatches[codeMatches.length - 1];
+      const code = last[1];
+      let nameText = text.replace(/\b\d{6}\b/g, " ").replace(/\b(?:PAGE|P\.)\s*\d+\b/gi, " ");
+      nameText = clean(nameText);
+      if (/\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss|institution)\b/i.test(nameText)) {
+        activeSchool = nameText;
+        activeSchoolCode = code;
+      } else if (nameText && /\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss)\b/i.test(activeSchool)) {
+        activeSchoolCode = code;
+      } else {
+        activeSchoolCode = code;
+      }
+    }
 
     jsonData.forEach(function (page) {
       if (!page || typeof page.text !== "string" || !page.text.trim()) return;
+      const pageText = clean(page.text);
+      const rollMatches = Array.from(pageText.matchAll(rollRegex));
+      if (!rollMatches.length) {
+        readSchoolMarker(pageText);
+        return;
+      }
 
-      const lines = page.text
-        .replace(/[\u00A0\u2007\u202F]/g, " ")
-        .split(/\r?\n/)
-        .map(function (line) { return line.replace(/\s+/g, " ").trim(); })
-        .filter(Boolean);
+      // Any school heading before the first roll applies to the first record.
+      readSchoolMarker(pageText.slice(0, rollMatches[0].index));
 
-      lines.forEach(function (line) {
-        // School heading: six-digit institution code followed by its name.
-        const schoolMatch = line.match(/^(\d{6})\s+(.+)$/);
-        if (schoolMatch && !/^\d{9}\b/.test(line)) {
-          currentSchoolCode = schoolMatch[1];
-          currentSchool = schoolMatch[2].trim();
-          return;
+      rollMatches.forEach(function (rollMatch, index) {
+        const roll = rollMatch[1];
+        const segmentStart = rollMatch.index + rollMatch[0].length;
+        const segmentEnd = index + 1 < rollMatches.length ? rollMatches[index + 1].index : pageText.length;
+        const segment = clean(pageText.slice(segmentStart, segmentEnd));
+
+        // School headings are commonly printed between the last student of one
+        // school and the first student of the next school, in either code order.
+        const schoolCodeMatches = Array.from(segment.matchAll(schoolCodeRegex));
+        let studentText = segment;
+        let nextSchool = activeSchool;
+        let nextSchoolCode = activeSchoolCode;
+        if (schoolCodeMatches.length) {
+          const markerIndex = schoolCodeMatches[0].index;
+          const beforeCode = clean(segment.slice(0, markerIndex));
+          const afterCode = clean(segment.slice(markerIndex + 6));
+          const possibleHeading = [beforeCode, afterCode].filter(Boolean).join(" ");
+          if (/\b(?:school|govt|government|higher|secondary|hr\.?\s*sec|hss)\b/i.test(possibleHeading)) {
+            nextSchool = clean(possibleHeading);
+          }
+          nextSchoolCode = schoolCodeMatches[0][1];
+          studentText = beforeCode;
         }
 
-        // A standalone six-digit school code can precede its name on another line.
-        const codeOnly = line.match(/^(\d{6})$/);
-        if (codeOnly) {
-          currentSchoolCode = codeOnly[1];
-          return;
+        // A record has a division/result token; TE figures are source annotations,
+        // not a separate result field, and are intentionally discarded.
+        const statusMatch = studentText.match(/\b(Distinc(?:tion)?|1st\s*Div|2nd\s*Div|3rd\s*Div|Reap)\b/i);
+        if (!statusMatch) return;
+        const statusIndex = statusMatch.index;
+        let name = clean(studentText.slice(0, statusIndex));
+        name = name.replace(/^[\s:;,.]+|[\s:;,.]+$/g, "");
+        name = name.replace(/\s+/g, " ");
+        if (!name || !/[A-Za-z\p{L}]/u.test(name)) return;
+
+        const tail = clean(studentText.slice(statusIndex));
+        const normalizedStatus = statusMatch[1].toUpperCase().replace(/\s+/g, " ");
+        let division = "";
+        let marks = null;
+        let reapCodes = "";
+
+        if (normalizedStatus.startsWith("DISTINC")) division = "Distinction";
+        else if (normalizedStatus === "1ST DIV") division = "First Division";
+        else if (normalizedStatus === "2ND DIV") division = "Second Division";
+        else if (normalizedStatus === "3RD DIV") division = "Third Division";
+        else {
+          division = "Re-appear";
+          const reapTail = tail.slice(statusMatch[0].length).replace(/:\s*TE\s*\d+/gi, " ").trim();
+          reapCodes = (reapTail.match(/\b(?:GN|UD|SO|CH|HY|GG|ED|HE|EO|ES|PH|BI|PD|PO|MH)\b/gi) || []).join(" ");
+          if (reapCodes) division += " (" + reapCodes + ")";
         }
 
-        const student = parseStudentLine(line, currentSchool, currentSchoolCode);
-        if (student && !extracted.has(student.roll)) {
-          extracted.set(student.roll, student);
+        if (division !== "Re-appear") {
+          const afterStatus = tail.slice(statusMatch[0].length).replace(/:\s*TE\s*\d+/gi, " ");
+          const markMatch = afterStatus.match(/\b(\d{2,3})\b/);
+          if (markMatch) marks = Number(markMatch[1]);
         }
+
+        if (!extracted.has(roll)) {
+          extracted.set(roll, {
+            roll: roll,
+            name: name,
+            division: division,
+            marks: marks,
+            school: activeSchool,
+            schoolCode: activeSchoolCode
+          });
+        }
+        // School marker found after this student's line belongs to the next record.
+        activeSchool = nextSchool;
+        activeSchoolCode = nextSchoolCode;
       });
     });
 
@@ -797,7 +802,7 @@
       errorMsg.textContent = "";
     } catch (error) {
       studentsLoadError = error && error.message ? error.message : "Unknown data-loading error.";
-      errorMsg.textContent = "Result will be Available Shortly";
+      errorMsg.textContent = "Unable to load results. " + studentsLoadError + " Please check the data URL and try again.";
       console.error("JKBOSE student data loading error:", error);
     } finally {
       studentsLoading = false;
@@ -918,35 +923,26 @@
     }, 900);
   }
 
-  /* DISPLAY RESULT DETAILS */
+  /* DISPLAY CLASS 12 RESULT (NO A1/A2 GRADING OR TE FIELD) */
   function showStudent(student) {
     document.getElementById("cardName").textContent = student.name;
     document.getElementById("cardRoll").textContent = student.roll;
-    document.getElementById("cardSchool").textContent =
-      student.schoolCode ? student.school + " (" + student.schoolCode + ")" : student.school;
+    document.getElementById("cardSchool").textContent = student.schoolCode
+      ? student.school + " (" + student.schoolCode + ")"
+      : student.school;
 
     const resultElement = document.getElementById("cardResult");
-    resultElement.textContent = student.resultText;
-    resultElement.classList.toggle("result-fail", student.division === "Re-appear");
+    resultElement.textContent = student.division;
+    resultElement.classList.toggle("result-fail", student.division === "Re-appear" || student.division.startsWith("Re-appear ("));
 
     const scoreSection = document.getElementById("scoreSection");
     const scoreElement = document.getElementById("cardScore");
-    if (student.marks !== null) {
-      scoreElement.textContent = student.marks + " Marks";
+    if (student.marks !== null && student.marks !== undefined) {
+      scoreElement.textContent = "Total Marks: " + student.marks;
       scoreSection.style.display = "block";
     } else {
       scoreElement.textContent = "";
       scoreSection.style.display = "none";
-    }
-
-    const teRow = document.getElementById("teRow");
-    const teElement = document.getElementById("cardTE");
-    if (student.teMarks !== null) {
-      teElement.textContent = student.teMarks;
-      teRow.style.display = "";
-    } else {
-      teElement.textContent = "";
-      teRow.style.display = "none";
     }
 
     searchView.style.display = "none";
@@ -959,57 +955,29 @@
   /* NAME MATCHING LIST */
   function createStudentList(matches) {
     studentList.innerHTML = "";
-
     matches.forEach(function (student) {
       const item = document.createElement("div");
       item.className = "student-item";
       item.tabIndex = 0;
       item.setAttribute("role", "button");
-
       const studentName = document.createElement("strong");
       studentName.textContent = student.name;
-
       const studentRoll = document.createElement("span");
       studentRoll.className = "student-roll";
       studentRoll.textContent = student.roll;
-
-      const studentInfo = document.createElement("div");
-      studentInfo.style.minWidth = "0";
-      studentInfo.appendChild(studentName);
-
-      const schoolLine = document.createElement("small");
-      schoolLine.style.display = "block";
-      schoolLine.style.marginTop = "4px";
-      schoolLine.style.color = "#666";
-      schoolLine.textContent = student.school || "School name not available";
-      studentInfo.appendChild(schoolLine);
-
-      item.appendChild(studentInfo);
+      item.appendChild(studentName);
       item.appendChild(studentRoll);
-
-      function selectStudent() {
-        showLoading(function () {
-          showStudent(student);
-        });
-      }
-
+      function selectStudent() { showLoading(function () { showStudent(student); }); }
       item.addEventListener("click", selectStudent);
-
       item.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          selectStudent();
-        }
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectStudent(); }
       });
-
       studentList.appendChild(item);
     });
-
     searchView.style.display = "none";
     resultView.style.display = "none";
     nameResultsView.style.display = "block";
     currentView = "list";
-
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1022,8 +990,8 @@
     if (!studentsLoaded) {
       if (!studentsLoading) loadStudentData();
       errorMsg.textContent = studentsLoading
-        ? "Student Result records are loading. Please wait..."
-        : "Student Result records are not available yet. Please try again.";
+        ? "Student result records are loading. Please wait..."
+        : (studentsLoadError ? "Unable to load results: " + studentsLoadError : "Student result records are not available yet. Please try again.");
       return;
     }
 
