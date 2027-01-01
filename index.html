@@ -1,1146 +1,240 @@
 
+<meta charset="UTF-8">
+<title>JKBOSE Results</title>
+
 <style>
-  .main {
-    max-width: 420px;
-    margin: 20px auto;
-    background: #fff;
-    padding: 15px 18px;
-    border-radius: 8px;
-    box-shadow: 0 0 8px rgba(0,0,0,.1);
-    font-family: Arial, sans-serif;
-    font-size: 13px;
-    box-sizing: border-box;
+  html {
+    zoom: 0.75;
   }
 
-  .main * { box-sizing: border-box; }
-
-  .main table {
-    width: 100%;
-    border-collapse: collapse;
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f9f9fb;
+    margin: 0;
+    padding: 0;
   }
 
-  .main td {
-    padding: 6px;
-    vertical-align: middle;
-  }
-
-  .text-center { text-align: center; }
-  .text-right { text-align: right; }
-
-  .form-control {
-    width: 100%;
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    font-size: 13px;
-    font-family: Arial, sans-serif;
-    outline: none;
-  }
-
-  .form-control:focus {
-    border-color: #0056b3;
-    box-shadow: 0 0 3px rgba(0,86,179,.2);
-  }
-
-  .form-control:disabled {
-    background: #eee;
-    color: #777;
-    cursor: not-allowed;
-  }
-
-  .btn {
-    padding: 7px 14px;
-    font-size: 13px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-family: Arial, sans-serif;
-  }
-
-  .btn-primary {
-    background: #0056b3;
-    color: #fff;
-  }
-
-  .btn-primary:hover { background: #003d82; }
-
-  .btn:disabled {
-    opacity: .7;
-    cursor: not-allowed;
-  }
-
-  .or-text {
+  .container {
     text-align: center;
-    font-weight: bold;
-    color: #555;
-    padding: 3px !important;
+    padding: 40px 20px;
   }
 
-  #errorMsg {
-    color: maroon;
-    margin-top: 8px;
-    font-size: 12px;
-    text-align: center;
+  .logo {
+    width: 230px;
+    max-width: 100%;
+    margin-bottom: 30px;
   }
 
-  /* CAPTCHA */
-  .captcha-section { margin-top: 10px; }
-
-  .captcha-label {
-    font-size: 12px;
-    margin-bottom: 6px;
-    display: block;
+  .divider {
+    border-top: 1px solid #ccc;
+    margin: 30px auto;
+    max-width: 1000px;
   }
 
-  .captcha-row {
+  .results-wrapper {
     display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  #captchaCanvas {
-    display: block;
-    width: 200px;
-    max-width: calc(100% - 38px);
-    height: 43px;
-    border: 1px solid #aaa;
-    border-radius: 5px;
-    background: #f3f3f3;
-  }
-
-  .captcha-refresh {
-    width: 30px;
-    height: 30px;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    padding: 5px;
-    display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     justify-content: center;
+    gap: 10px;
+    max-width: 1000px;
+    margin: 0 auto;
   }
 
-  .captcha-refresh svg {
-    width: 21px;
-    height: 21px;
-    fill: #0056b3;
+  .result-box {
+    background-color: #222;
+    color: #f9c544;
+    padding: 15px 25px;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 3px;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color 0.3s;
+    flex: 1 1 auto;
+    min-width: 280px;
+    max-width: 100%;
   }
 
-  .captcha-refresh:hover svg {
-    transform: rotate(90deg);
-    transition: transform .25s ease;
+  .result-box:hover {
+    background-color: #333;
   }
 
-  #captchaInput { margin-top: 7px; }
-
-  /* LOADING - SPINNER ONLY */
-  #loadingScreen {
+  /* Popup */
+  .jkbose-popup-overlay {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(255,255,255,.94);
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     z-index: 999999;
     align-items: center;
     justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
   }
 
-  .loading-spinner {
-    width: 46px;
-    height: 46px;
-    border: 4px solid #dce7f5;
-    border-top: 4px solid #0056b3;
-    border-radius: 50%;
-    animation: jkboseSpin .8s linear infinite;
-  }
-
-  @keyframes jkboseSpin {
-    to { transform: rotate(360deg); }
-  }
-
-  /* NAME SEARCH RESULTS */
-  #nameResultsView { display: none; }
-
-  .student-list-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: center;
-    margin-top: 15px;
-    padding: 8px 11px;
-    border: 1px solid #d7e0ec;
-    border-radius: 5px 5px 0 0;
-    background: #f5f7fa;
-    color: #333;
-    font-size: 11px;
-    font-weight: bold;
-  }
-
-  .student-list-head span:last-child {
-    text-align: right;
-  }
-
-  .student-list {
-    margin-top: 0;
-  }
-
-  .student-item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding: 11px;
-    margin-bottom: 0;
-    border: 1px solid #ddd;
-    border-top: 0;
-    cursor: pointer;
+  .jkbose-popup {
     background: #fff;
-    font-size: 13px;
-  }
-
-  .student-item:last-child {
-    border-radius: 0 0 5px 5px;
-  }
-
-  .student-item:hover {
-    background: #f2f7ff;
-    border-color: #0056b3;
-  }
-
-  .student-item strong {
-    color: #222;
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-
-  .student-roll {
-    color: #0056b3;
-    white-space: nowrap;
-    font-weight: bold;
-  }
-
-  .no-result {
-    text-align: center;
-    padding: 15px;
-    color: #a00000;
-  }
-
-  /* COMMON EXAMINATION HEADER */
-  .exam-header {
-    text-align: center;
-    padding-bottom: 12px;
-    margin-bottom: 12px;
-  }
-
-  .exam-header img {
-    width: 75px;
-    height: auto;
-    object-fit: contain;
-  }
-
-  .exam-header .jkbose-name {
-    color: #ad0303;
-    font-size: 20px;
-    font-weight: bold;
-    margin: 7px 0;
-  }
-
-  .exam-header .exam-name {
-    font-size: 13px;
-    font-weight: bold;
-    margin: 5px 0;
-  }
-
-  .exam-header .class-name {
-    display: inline-block;
-    color: #ad0303;
-    font-size: 17px;
-    font-weight: bold;
-    padding: 5px 12px;
-    border: 1px solid #ead0d0;
-    border-radius: 4px;
-    margin: 5px 0;
-  }
-
-  .exam-header .session-name {
-    font-size: 12px;
-    margin: 4px 0;
-  }
-
-  .list-header {
-    border-bottom: 2px solid #0056b3;
-  }
-
-  /* RESULT CARD */
-  #resultView { display: none; }
-
-  .marks-card {
-    border: 1px solid #bbb;
-    background: #fff;
-    padding: 12px;
-    margin-top: 8px;
-  }
-
-  .marks-header {
-    text-align: center;
-    border-bottom: 2px solid #0056b3;
-    padding-bottom: 12px;
-    margin-bottom: 12px;
-  }
-
-  .marks-header img {
-    width: 75px;
-    height: auto;
-    object-fit: contain;
-  }
-
-  .marks-header .jkbose-name {
-    color: #ad0303;
-    font-size: 20px;
-    font-weight: bold;
-    margin: 7px 0;
-  }
-
-  .marks-header .exam-name {
-    font-size: 13px;
-    font-weight: bold;
-    margin: 5px 0;
-  }
-
-  .marks-header .class-name {
-    display: inline-block;
-    color: #ad0303;
-    font-size: 17px;
-    font-weight: bold;
-    padding: 5px 12px;
-    border: 1px solid #ead0d0;
-    border-radius: 4px;
-    margin: 5px 0;
-  }
-
-  .marks-header .session-name {
-    font-size: 12px;
-    margin: 4px 0;
-  }
-
-  .student-details {
     width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 12px;
-  }
-
-  .student-details td {
-    padding: 9px 6px;
-    border: 1px solid #ddd;
-    font-size: 12px;
-    overflow-wrap: anywhere;
-  }
-
-  .student-details td:first-child {
-    width: 42%;
-    font-weight: bold;
-    background: #f5f7fa;
-  }
-
-   .student-details .result-value {
-     font-weight: bold;
-     color: #16803c;
-   }
-
-   .student-details .result-value.result-fail {
-     color: #ad0303;
-   }
-
-  .result-box {
-    border: 1px solid #ddd;
-    padding: 13px;
+    max-width: 390px;
+    padding: 30px 24px;
+    border-radius: 14px;
     text-align: center;
-    background: #f8faff;
-    border-radius: 5px;
-    margin-top: 12px;
+    box-sizing: border-box;
+    box-shadow: 0 15px 50px rgba(0,0,0,0.2);
+    animation: jkbosePopupIn 0.25s ease;
+    position: relative;
   }
 
-  .result-code {
-    display: inline-block;
-    font-size: 19px;
-    font-weight: bold;
-    color: #0056b3;
-    padding: 8px 14px;
-    border: 1px solid #cbdcf1;
-    border-radius: 5px;
-    background: #fff;
-    overflow-wrap: anywhere;
-  }
-
-  .result-status {
-    font-size: 17px;
-    font-weight: bold;
-    margin-top: 10px;
-  }
-
-  .status-pass { color: #16803c; }
-  .status-fail { color: #ad0303; }
-
-  .score-section {
-    text-align: center;
-    margin-top: 14px;
-    padding: 12px;
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    background: #fff;
-  }
-
-  .score-number {
-    font-size: 20px;
-    font-weight: bold;
-    color: #0056b3;
-  }
-
-  .disclaimer {
-    margin-top: 18px;
-    padding-top: 12px;
-    border-top: 1px solid #ddd;
-    font-size: 11px;
-    line-height: 1.6;
-    color: #222;
-    text-align: justify;
-  }
-
-  .disclaimer-title {
-    color: #ad0303;
-    font-weight: bold;
-    font-size: 12px;
-  }
-
-  .generated-note {
-    color: #ad0303;
-    font-weight: bold;
-    text-align: center;
-    font-size: 11px;
-    line-height: 1.5;
-    margin-top: 12px;
-  }
-
-  .back-btn {
-    display: block;
-    margin: 15px auto 2px;
-    min-width: 100px;
-  }
-
-  @media print {
-    body { zoom: 1; }
-
-    .main { box-shadow: none; }
-
-    #searchView,
-    #nameResultsView,
-    #backBtn,
-    #loadingScreen {
-      display: none !important;
+  @keyframes jkbosePopupIn {
+    from {
+      opacity: 0;
+      transform: translateY(15px) scale(0.97);
     }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
 
-    #resultView { display: block !important; }
+  .jkbose-popup h3 {
+    color: #172033;
+    font-size: 20px;
+    margin: 0 0 24px;
+    font-weight: 700;
+  }
+
+  .jkbose-search-btn {
+    display: block;
+    width: 100%;
+    padding: 15px 12px;
+    background: #0879ed;
+    color: #fff !important;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .jkbose-search-btn:hover {
+    background: #0563c5;
+  }
+
+  .jkbose-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+    color: #8993a2;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .jkbose-or::before,
+  .jkbose-or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e1e5eb;
+  }
+
+  .jkbose-close {
+    position: absolute;
+    top: 10px;
+    right: 13px;
+    background: none;
+    border: none;
+    color: #7b8491;
+    font-size: 25px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .jkbose-close:hover {
+    color: #222;
+  }
+
+  @media (max-width: 480px) {
+    .jkbose-popup {
+      padding: 28px 18px;
+    }
   }
 </style>
 
-<div class="main">
+<div class="container">
 
-  <!-- SEARCH FORM -->
-  <div id="searchView">
-    <table>
-      <tbody>
-        <tr>
-          <td colspan="2" class="text-center">
-            <img src="https://developerdragonpanda.github.io/JKBOSE-Results/jkbose-banner.png" width="300" alt="JKBOSE Banner">
+  <img src="https://spirostudy.unaux.com/wp-content/uploads/2026/12/JKBOSE-PRESULTS-ICON-SPLASH.png"
+       alt="JKBOSE Banner" class="logo">
 
-            <h4 style="color:#ad0303;">
-              <b>CLASS 12TH<br>Session Annual Regular Oct-Nov 2026</b>
-            </h4>
-          </td>
-        </tr>
+  <div class="divider"></div>
 
-        <tr>
-          <td class="text-right">Enter Roll No</td>
-          <td>
-            <input type="text" maxlength="9" inputmode="numeric" pattern="[0-9]{9}" id="txtrollno" class="form-control" placeholder="Roll Number" autocomplete="off">
-          </td>
-        </tr>
+  <div class="results-wrapper">
 
-        <tr>
-          <td colspan="2" class="or-text">OR</td>
-        </tr>
+    <a href="javascript:void(0)"
+       class="result-box"
+       onclick="openJKBOSEPopup(); return false;">
+      Result of Higher Secondary School Examination (HSE Part-II) Class 12th - Session Annual Regular Oct-Nov 2026
+    </a>
 
-        <tr>
-          <td class="text-right">Enter Name</td>
-          <td>
-            <input type="text" maxlength="60" id="txtname" class="form-control" placeholder="Student Name" autocomplete="off">
-          </td>
-        </tr>
-
-        <tr>
-          <td></td>
-          <td>
-            <div class="captcha-section">
-              <label class="captcha-label" for="captchaInput">
-                Enter Characters As Shown In Image
-              </label>
-
-              <div class="captcha-row">
-                <canvas id="captchaCanvas" width="200" height="43"></canvas>
-
-                <button type="button" id="reloadCaptcha" class="captcha-refresh" aria-label="Refresh CAPTCHA">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.93 9h-2.02A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"></path>
-                  </svg>
-                </button>
-              </div>
-
-              <input type="text" id="captchaInput" maxlength="6" class="form-control" placeholder="Enter Captcha" autocomplete="off">
-            </div>
-          </td>
-        </tr>
-
-        <tr>
-          <td></td>
-          <td class="text-center">
-            <button type="button" id="submitBtn" class="btn btn-primary">
-              Submit
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div id="errorMsg"></div>
   </div>
 
-  <!-- NAME SEARCH RESULTS SCREEN -->
-  <div id="nameResultsView">
-
-    <div class="exam-header list-header">
-      <img src="https://developerdragonpanda.github.io/JKBOSE-Results/JKBOSE%20Results%20-%20Icon.png" alt="JKBOSE Results">
-
-      <div class="exam-name">HIGHER SECONDARY PART-II EXAMINATION</div>
-      <div class="class-name">CLASS 12TH</div>
-      <div class="session-name">Session Annual Regular Oct-Nov 2026</div>
-    </div>
-
-    <div class="student-list-head" aria-hidden="true">
-      <span>Student Name</span>
-      <span>Roll Number</span>
-    </div>
-    <div id="studentList" class="student-list"></div>
-
-    <button type="button" id="listBackBtn" class="btn btn-primary back-btn">
-      Back
-    </button>
-  </div>
-
-  <!-- RESULT CARD -->
-  <div id="resultView">
-    <div class="marks-card">
-
-      <div class="marks-header">
-        <img src="https://developerdragonpanda.github.io/JKBOSE-Results/JKBOSE%20Logo.png" alt="JKBOSE">
-
-        <div class="jkbose-name">JKBOSE</div>
-        <div class="exam-name">HIGHER SECONDARY PART-II EXAMINATION</div>
-        <div class="class-name">CLASS 12TH</div>
-        <div class="session-name">Session Annual Regular Oct-Nov 2026</div>
-      </div>
-
-      <table class="student-details">
-        <tbody>
-          <tr>
-            <td>Name</td>
-            <td id="cardName"></td>
-          </tr>
-
-          <tr>
-            <td>Roll Number</td>
-            <td id="cardRoll"></td>
-          </tr>
-
-          <tr>
-            <td>School</td>
-            <td id="cardSchool"></td>
-          </tr>
-          <tr>
-            <td>Examination</td>
-            <td>Higher Secondary Part-II Examination (Class 12th)</td>
-          </tr>
-
-          <tr>
-            <td>Session</td>
-            <td>Annual Regular Oct-Nov 2026</td>
-          </tr>
-          <tr>
-           <td>Date of Result</td>
-           <td>2 January 2027</td>
-         </tr>
-          <tr>
-            <td>Result</td>
-            <td id="cardResult" class="result-value"></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="score-section" id="scoreSection">
-        <div class="score-number" id="cardScore"></div>
-       
-      </div>
-
-      <div class="disclaimer">
-         <span class="disclaimer-title">Disclaimer: </span>We have made every effort to present the result information accurately. However, we shall not be responsible for any inadvertent errors, omissions, or discrepancies in the information published on this website. This result is provided for informational purposes only and should not be treated as an official marks statement. For verification and confirmation, students are advised to consult the concerned official gazette issued by the Jammu and Kashmir Board of School Education (JKBOSE).
-       </div>
-
-      <div class="generated-note">
-        This is a system-generated mark sheet and shall not be used for admission purpose
-      </div>
-
-    </div>
-
-    <button type="button" id="backBtn" class="btn btn-primary back-btn">
-      Back
-    </button>
-  </div>
-
+  <div class="divider"></div>
 </div>
 
-<!-- SPINNER ONLY -->
-<div id="loadingScreen">
-  <div class="loading-spinner"></div>
+<!-- Search Options Popup -->
+<div class="jkbose-popup-overlay"
+     id="jkboseSearchPopup"
+     onclick="if(event.target === this) closeJKBOSEPopup();">
+
+  <div class="jkbose-popup">
+
+    
+    <a href="https://jkbose.jk.gov.in/results/jkboseresults.aspx"
+       class="jkbose-search-btn">
+      Search By RR. No. &amp; Roll No.
+    </a>
+
+    <div class="jkbose-or">OR</div>
+
+   
+    <a href="https://jk-edu-in.github.io/jkbose-results/class12th.html"
+       class="jkbose-search-btn">
+      Search By Name or Roll No.
+    </a>
+
+
+    <div class="jkbose-or">OR</div>
+
+
+        <a href="https://jk-edu-in.github.io/jkbose-results/c12gazette.html"
+       class="jkbose-search-btn">
+      GAZETTE (PDF)
+    </a>
+
+    
+  </div>
 </div>
 
 <script>
-(function () {
-  "use strict";
-
- 
-  const STUDENT_JSON_URL = "https://jk-edu-in.github.io/jkbose-results/converted.json";
-  let students = [];
-  let studentsLoaded = false;
-  let studentsLoading = false;
-  let studentsLoadError = "";
-
-  const rollInput = document.getElementById("txtrollno");
-  const nameInput = document.getElementById("txtname");
-  const captchaInput = document.getElementById("captchaInput");
-  const canvas = document.getElementById("captchaCanvas");
-  const ctx = canvas.getContext("2d");
-
-  const submitBtn = document.getElementById("submitBtn");
-  const reloadCaptcha = document.getElementById("reloadCaptcha");
-  const errorMsg = document.getElementById("errorMsg");
-
-  const searchView = document.getElementById("searchView");
-  const nameResultsView = document.getElementById("nameResultsView");
-  const resultView = document.getElementById("resultView");
-
-  const studentList = document.getElementById("studentList");
-  const loadingScreen = document.getElementById("loadingScreen");
-
-  const backBtn = document.getElementById("backBtn");
-  const listBackBtn = document.getElementById("listBackBtn");
-
-  let captchaText = "";
-  let isProcessing = false;
-  let currentView = "search";
-
-  function normalize(value) {
-    return value.trim().toUpperCase().replace(/\s+/g, " ");
+  function openJKBOSEPopup() {
+    document.getElementById('jkboseSearchPopup').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
   }
 
- 
-  function extractStudentsFromJSON(jsonData) {
-    if (!Array.isArray(jsonData)) {
-      throw new Error("The JSON file does not contain the expected page array.");
-    }
-
-    const extracted = new Map();
-    let activeSchool = "School name not available";
-    let activeSchoolCode = "";
-
-    const clean = value => String(value == null ? "" : value)
-      .replace(/[\u00A0\u2007\u202F]/g, " ")
-      .replace(/[\t\r\n]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const rollRegex = /\d{9}/g;
-    const schoolCodeRegex = /\d{6}/g;
-    const schoolClue = /\b(?:SCHOOL|SCH|GOVT|GOVERNMENT|HIGHER|SECONDARY|HR\.?\s*SEC|HSS|INSTITUTE|INSTITUTION|ACADEMY|COLLEGE|PUBLIC|CONVENT|MODEL|EDUCATIONAL|ZONAL|BOYS|GIRLS)\b/i;
-    const resultRegex = /(Distinc(?:tion)?|1st\s*Div|2nd\s*Div|3rd\s*Div|Reap(?:pear)?|Failed)/i;
-    const reapCodes = "GN|UD|SO|CH|HY|GG|ED|HE|EO|ES|PH|BI|PD|PO|MH|EN|LI";
-
-    function tidySchoolName(value) {
-      let text = clean(value)
-        .replace(/\(\s*\d+\s*\)/g, " ")
-        .replace(/\b\d{6}\b/g, " ")
-        .replace(/\b(?:PAGE|P\.)\s*\d+\b/gi, " ");
-
-      
-      const leadingNoise = new RegExp(
-        "^(?:(?:\\d{1,4}|1st\\s*Div|2nd\\s*Div|3rd\\s*Div|Distinc(?:tion)?|Reap(?:pear)?|Failed|" + reapCodes + "|TE|NO|NUMBER)\\b[\\s:;,./|_-]*)+",
-        "i"
-      );
-      text = text.replace(leadingNoise, "");
-      text = text.replace(/^[\s:;,./|_-]+|[\s:;,./|_-]+$/g, "");
-      text = text.replace(/[|:;,]+/g, " ").replace(/\s+/g, " ").trim();
-
-      
-      if (!/[\p{L}]{3}/u.test(text)) return "";
-      if (/^(?:DISTINC(?:TION)?|REAP(?:PEAR)?|FAILED|1ST DIV|2ND DIV|3RD DIV)$/i.test(text)) return "";
-      return text;
-    }
-
-    function setSchoolFromMarker(rawMarker) {
-      const marker = clean(rawMarker);
-      if (!marker) return false;
-
-      const codes = Array.from(marker.matchAll(/\d{6}/g));
-      if (!codes.length) return false;
-
-    
-      for (let i = codes.length - 1; i >= 0; i--) {
-        const codeMatch = codes[i];
-        const before = tidySchoolName(marker.slice(0, codeMatch.index));
-        const after = tidySchoolName(marker.slice(codeMatch.index + 6));
-        let candidate = "";
-
-        if (after && schoolClue.test(after)) candidate = after;
-        else if (before && schoolClue.test(before)) candidate = before;
-        else if (after && after.length >= 7) candidate = after;
-        else if (before && before.length >= 7) candidate = before;
-
-        if (candidate) {
-          activeSchool = candidate;
-          activeSchoolCode = codeMatch[0];
-          return true;
-        }
-      }
-      return false;
-    }
-
-    function parseStudentSegment(segment, roll) {
-      const text = clean(segment);
-      const statusMatch = resultRegex.exec(text);
-      resultRegex.lastIndex = 0;
-      if (!statusMatch) return null;
-
-      let name = clean(text.slice(0, statusMatch.index))
-        .replace(/\b\d{6}\b/g, " ")
-        .replace(/^[\s:;,.|]+|[\s:;,.|]+$/g, "");
-      name = clean(name);
-      if (!name || !/[\p{L}]/u.test(name) || /\d/.test(name)) return null;
-
-      const token = statusMatch[1].toUpperCase().replace(/\s+/g, " ");
-      let division;
-      let marks = null;
-      let remainder = clean(text.slice(statusMatch.index + statusMatch[0].length));
-
-      if (token.startsWith("DISTINC")) division = "Distinction";
-      else if (token === "1ST DIV") division = "First Division";
-      else if (token === "2ND DIV") division = "Second Division";
-      else if (token === "3RD DIV") division = "Third Division";
-      else if (token.startsWith("FAILED")) division = "Failed";
-      else division = "Re-appear";
-
-      if (division === "Re-appear") {
-        const codePattern = new RegExp("^(?:(?:" + reapCodes + ")(?:\\b|(?=:))[,;:\\s]*)+", "i");
-        const codeMatch = remainder.match(codePattern);
-        if (codeMatch) {
-          const codes = codeMatch[0].match(new RegExp("\\b(?:" + reapCodes + ")\\b", "gi")) || [];
-          if (codes.length) division += " (" + Array.from(new Set(codes.map(code => code.toUpperCase()))).join(" ") + ")";
-          remainder = clean(remainder.slice(codeMatch[0].length));
-        }
-      } else {
-       
-        const markMatch = remainder.match(/^\s*(\d{2,3})(?=\s|:|$)/);
-        if (markMatch) {
-          const value = Number(markMatch[1]);
-          if (value >= 0 && value <= 500) marks = value;
-          remainder = clean(remainder.slice(markMatch[0].length));
-        }
-      }
-
-    
-      remainder = clean(remainder.replace(/^\s*:?[\s]*TE\s*\d+\b/i, ""));
-      remainder = clean(remainder.replace(/^[\s:;,|]+/, ""));
-
-      return {
-        roll: roll,
-        name: name,
-        division: division,
-        marks: marks,
-        school: activeSchool,
-        schoolCode: activeSchoolCode,
-        markerTail: remainder
-      };
-    }
-
-    jsonData.forEach(function (page) {
-      if (!page || typeof page.text !== "string" || !page.text.trim()) return;
-      const pageText = clean(page.text);
-      const rolls = Array.from(pageText.matchAll(/\d{9}/g));
-
-      if (!rolls.length) {
-        setSchoolFromMarker(pageText);
-        return;
-      }
-
-   
-      if (rolls[0].index > 0) {
-        setSchoolFromMarker(pageText.slice(0, rolls[0].index));
-      }
-
-      rolls.forEach(function (rollMatch, index) {
-        const roll = rollMatch[0];
-        const segmentStart = rollMatch.index + roll.length;
-        const segmentEnd = index + 1 < rolls.length ? rolls[index + 1].index : pageText.length;
-        const student = parseStudentSegment(pageText.slice(segmentStart, segmentEnd), roll);
-        if (!student) return;
-
-        const markerTail = student.markerTail;
-        delete student.markerTail;
-        if (!extracted.has(roll)) extracted.set(roll, student);
-
-        
-        if (markerTail) setSchoolFromMarker(markerTail);
-      });
-    });
-
-    return Array.from(extracted.values());
+  function closeJKBOSEPopup() {
+    document.getElementById('jkboseSearchPopup').style.display = 'none';
+    document.body.style.overflow = '';
   }
 
-  async function loadStudentData() {
-    if (studentsLoading || studentsLoaded) return;
-
-    studentsLoading = true;
-    studentsLoadError = "";
-    errorMsg.textContent = "Loading student records. Please wait...";
-
-    try {
-      const response = await fetch(STUDENT_JSON_URL, {
-        method: "GET",
-        cache: "no-store",
-        headers: { "Accept": "application/json" }
-      });
-
-      if (!response.ok) {
-        throw new Error("The student data file could not reach to its destination");
-      }
-
-      const jsonData = await response.json();
-      const records = extractStudentsFromJSON(jsonData);
-
-      if (!records.length) {
-        throw new Error("No student records found");
-      }
-
-      students = records;
-      studentsLoaded = true;
-      errorMsg.textContent = "";
-    } catch (error) {
-      studentsLoadError = error && error.message ? error.message : "Unknown data-loading error.";
-      errorMsg.textContent = "Result Will be Available Shortly";
-      console.error("JKBOSE student data loading error:", error);
-    } finally {
-      studentsLoading = false;
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+      closeJKBOSEPopup();
     }
-  }
-
-  /* CAPTCHA */
-  function generateCaptcha() {
-    const characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    captchaText = "";
-
-    for (let i = 0; i < 6; i++) {
-      captchaText += characters.charAt(
-        Math.floor(Math.random() * characters.length)
-      );
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const gradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
-    gradient.addColorStop(0, "#e3e3e3");
-    gradient.addColorStop(1, "#ffffff");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    for (let i = 0; i < 35; i++) {
-      ctx.fillStyle = "rgba(0,0,0,0.12)";
-      ctx.beginPath();
-      ctx.arc(
-        Math.random() * canvas.width,
-        Math.random() * canvas.height,
-        Math.random() * 1.5,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
-
-    for (let i = 0; i < 5; i++) {
-      ctx.strokeStyle = "rgba(0,70,150,0.35)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(
-        Math.random() * canvas.width,
-        Math.random() * canvas.height
-      );
-      ctx.lineTo(
-        Math.random() * canvas.width,
-        Math.random() * canvas.height
-      );
-      ctx.stroke();
-    }
-
-    for (let i = 0; i < captchaText.length; i++) {
-      ctx.save();
-      ctx.translate(20 + i * 29, 27);
-      ctx.rotate((Math.random() - 0.5) * 0.35);
-      ctx.font = "bold 21px Arial";
-      ctx.fillStyle = "#172b4d";
-      ctx.fillText(captchaText[i], 0, 0);
-      ctx.restore();
-    }
-  }
-
-  reloadCaptcha.addEventListener("click", function () {
-    if (isProcessing) return;
-    generateCaptcha();
-    captchaInput.value = "";
-    errorMsg.textContent = "";
   });
-
-  /* MUTUALLY EXCLUSIVE FIELDS */
-  function updateFields() {
-    const hasRoll = rollInput.value.trim().length > 0;
-    const hasName = nameInput.value.trim().length > 0;
-
-    rollInput.disabled = hasName;
-    nameInput.disabled = hasRoll;
-  }
-
-  function clearMessages() {
-    errorMsg.textContent = "";
-  }
-
-  rollInput.addEventListener("input", function () {
-    if (rollInput.value.trim()) {
-      nameInput.value = "";
-    }
-    updateFields();
-    clearMessages();
-  });
-
-  nameInput.addEventListener("input", function () {
-    if (nameInput.value.trim()) {
-      rollInput.value = "";
-    }
-    updateFields();
-    clearMessages();
-  });
-
-  /* SPINNER */
-  function showLoading(callback) {
-    if (isProcessing) return;
-
-    isProcessing = true;
-    submitBtn.disabled = true;
-    loadingScreen.style.display = "flex";
-
-    setTimeout(function () {
-      loadingScreen.style.display = "none";
-      isProcessing = false;
-      submitBtn.disabled = false;
-
-      if (typeof callback === "function") {
-        callback();
-      }
-    }, 900);
-  }
-
-  /* DISPLAY CLASS 12 RESULT (NO A1/A2 GRADING OR TE FIELD) */
-  function showStudent(student) {
-    document.getElementById("cardName").textContent = student.name;
-    document.getElementById("cardRoll").textContent = student.roll;
-    document.getElementById("cardSchool").textContent = student.schoolCode
-      ? student.school + " (" + student.schoolCode + ")"
-      : student.school;
-
-    const resultElement = document.getElementById("cardResult");
-    resultElement.textContent = student.division;
-    resultElement.classList.toggle("result-fail", student.division === "Failed" || student.division === "Re-appear" || student.division.startsWith("Re-appear ("));
-
-    const scoreSection = document.getElementById("scoreSection");
-    const scoreElement = document.getElementById("cardScore");
-    if (student.marks !== null && student.marks !== undefined) {
-      scoreElement.textContent = student.marks + "/500";
-      scoreSection.style.display = "block";
-    } else {
-      scoreElement.textContent = "";
-      scoreSection.style.display = "none";
-    }
-
-    searchView.style.display = "none";
-    nameResultsView.style.display = "none";
-    resultView.style.display = "block";
-    currentView = "result";
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  /* NAME MATCHING LIST */
-  function createStudentList(matches) {
-    studentList.innerHTML = "";
-    matches.forEach(function (student) {
-      const item = document.createElement("div");
-      item.className = "student-item";
-      item.tabIndex = 0;
-      item.setAttribute("role", "button");
-      const studentName = document.createElement("strong");
-      studentName.textContent = student.name;
-      const studentRoll = document.createElement("span");
-      studentRoll.className = "student-roll";
-      studentRoll.textContent = student.roll;
-      item.appendChild(studentName);
-      item.appendChild(studentRoll);
-      function selectStudent() { showLoading(function () { showStudent(student); }); }
-      item.addEventListener("click", selectStudent);
-      item.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectStudent(); }
-      });
-      studentList.appendChild(item);
-    });
-    searchView.style.display = "none";
-    resultView.style.display = "none";
-    nameResultsView.style.display = "block";
-    currentView = "list";
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  /* SUBMIT SEARCH */
-  function searchStudent() {
-    if (isProcessing) return;
-
-    clearMessages();
-
-    if (!studentsLoaded) {
-      if (!studentsLoading) loadStudentData();
-      errorMsg.textContent = studentsLoading
-        ? "Student result records are loading. Please wait..."
-        : (studentsLoadError ? "Unable to load results. Student result records are not available yet. Please try again later.");
-      return;
-    }
-
-    const roll = rollInput.value.trim();
-    const name = normalize(nameInput.value);
-    const captcha = normalize(captchaInput.value);
-
-    if (roll && !/^\d{9}$/.test(roll)) {
-      errorMsg.textContent = "Please enter a valid roll number.";
-      rollInput.focus();
-      return;
-    }
-
-    if ((!roll && !name) || (roll && name)) {
-      errorMsg.textContent = "Please enter your search details.";
-      return;
-    }
-
-    if (!captcha) {
-      errorMsg.textContent = "Please enter Captcha.";
-      captchaInput.focus();
-      return;
-    }
-
-    if (captcha !== captchaText) {
-      errorMsg.textContent = "Invalid Captcha. Try again.";
-      captchaInput.value = "";
-      generateCaptcha();
-      captchaInput.focus();
-      return;
-    }
-
-    if (roll) {
-      const student = students.find(function (item) {
-        return item.roll === roll;
-      });
-
-      if (!student) {
-        errorMsg.textContent = "No student found.";
-        captchaInput.value = "";
-        generateCaptcha();
-        return;
-      }
-
-      showLoading(function () {
-        showStudent(student);
-      });
-
-      return;
-    }
-
-    if (name) {
-      const matches = students.filter(function (item) {
-        return normalize(item.name).includes(name);
-      });
-
-      if (!matches.length) {
-        errorMsg.textContent = "No student found.";
-        captchaInput.value = "";
-        generateCaptcha();
-        return;
-      }
-
-      showLoading(function () {
-        createStudentList(matches);
-      });
-    }
-  }
-
-  submitBtn.addEventListener("click", searchStudent);
-
-  [rollInput, nameInput, captchaInput].forEach(function (input) {
-    input.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        searchStudent();
-      }
-    });
-  });
-
-  /* RETURN TO SEARCH FORM */
-  function returnToSearch() {
-    resultView.style.display = "none";
-    nameResultsView.style.display = "none";
-    searchView.style.display = "block";
-
-    rollInput.value = "";
-    nameInput.value = "";
-    captchaInput.value = "";
-
-    studentList.innerHTML = "";
-    errorMsg.textContent = "";
-
-    updateFields();
-    generateCaptcha();
-
-    currentView = "search";
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  backBtn.addEventListener("click", returnToSearch);
-  listBackBtn.addEventListener("click", returnToSearch);
-
-  /* INITIALIZE */
-  updateFields();
-  generateCaptcha();
-  loadStudentData();
-
-})();
 </script>
