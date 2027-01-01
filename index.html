@@ -1,4 +1,4 @@
-<!-- JKBOSE CLASS 12TH RESULT SEARCH -->
+
 <style>
   .main {
     max-width: 420px;
@@ -616,7 +616,7 @@
 (function () {
   "use strict";
 
-  // Student records are loaded from the JSON file published in this repository.
+ 
   const STUDENT_JSON_URL = "https://jk-edu-in.github.io/jkbose-results/converted.json";
   let students = [];
   let studentsLoaded = false;
@@ -651,10 +651,7 @@
     return value.trim().toUpperCase().replace(/\s+/g, " ");
   }
 
-  /* CLASS 12 RESULT PARSER
-     Reads only the live JSON dataset. No sample or placeholder student records
-     are embedded in this page. Student roll numbers are 9 digits; school
-     identifiers are 6 digits. Result labels may touch the student's name. */
+ 
   function extractStudentsFromJSON(jsonData) {
     if (!Array.isArray(jsonData)) {
       throw new Error("The JSON file does not contain the expected page array.");
@@ -682,9 +679,7 @@
         .replace(/\b\d{6}\b/g, " ")
         .replace(/\b(?:PAGE|P\.)\s*\d+\b/gi, " ");
 
-      // Strip leading OCR/result residue before the actual school heading.
-      // This is deliberately anchored at the beginning so valid school-name
-      // words later in the heading are not removed.
+      
       const leadingNoise = new RegExp(
         "^(?:(?:\\d{1,4}|1st\\s*Div|2nd\\s*Div|3rd\\s*Div|Distinc(?:tion)?|Reap(?:pear)?|Failed|" + reapCodes + "|TE|NO|NUMBER)\\b[\\s:;,./|_-]*)+",
         "i"
@@ -693,8 +688,7 @@
       text = text.replace(/^[\s:;,./|_-]+|[\s:;,./|_-]+$/g, "");
       text = text.replace(/[|:;,]+/g, " ").replace(/\s+/g, " ").trim();
 
-      // A school name must contain letters and should not be only a status or
-      // OCR token. Do not fabricate a name when the source has no heading.
+      
       if (!/[\p{L}]{3}/u.test(text)) return "";
       if (/^(?:DISTINC(?:TION)?|REAP(?:PEAR)?|FAILED|1ST DIV|2ND DIV|3RD DIV)$/i.test(text)) return "";
       return text;
@@ -707,10 +701,7 @@
       const codes = Array.from(marker.matchAll(/\d{6}/g));
       if (!codes.length) return false;
 
-      // Evaluate every six-digit code and take the side that actually looks
-      // like a school heading. This handles both "School Name 010152" and
-      // "010152 Govt Hr Sec School ..." without importing preceding marks,
-      // result abbreviations or the previous student's name.
+    
       for (let i = codes.length - 1; i >= 0; i--) {
         const codeMatch = codes[i];
         const before = tidySchoolName(marker.slice(0, codeMatch.index));
@@ -764,7 +755,7 @@
           remainder = clean(remainder.slice(codeMatch[0].length));
         }
       } else {
-        // Marks may be separated from the result label or joined directly to it.
+       
         const markMatch = remainder.match(/^\s*(\d{2,3})(?=\s|:|$)/);
         if (markMatch) {
           const value = Number(markMatch[1]);
@@ -773,7 +764,7 @@
         }
       }
 
-      // TE values are source annotations, never displayed as student marks.
+    
       remainder = clean(remainder.replace(/^\s*:?[\s]*TE\s*\d+\b/i, ""));
       remainder = clean(remainder.replace(/^[\s:;,|]+/, ""));
 
@@ -798,7 +789,7 @@
         return;
       }
 
-      // A heading before the first roll belongs to the first record on page.
+   
       if (rolls[0].index > 0) {
         setSchoolFromMarker(pageText.slice(0, rolls[0].index));
       }
@@ -814,8 +805,7 @@
         delete student.markerTail;
         if (!extracted.has(roll)) extracted.set(roll, student);
 
-        // School marker in this segment changes the school for the next
-        // student; the current student's school remains the previous school.
+        
         if (markerTail) setSchoolFromMarker(markerTail);
       });
     });
@@ -838,14 +828,14 @@
       });
 
       if (!response.ok) {
-        throw new Error("The student data file could not be reached (HTTP " + response.status + ").");
+        throw new Error("The student data file could not reach to its destination");
       }
 
       const jsonData = await response.json();
       const records = extractStudentsFromJSON(jsonData);
 
       if (!records.length) {
-        throw new Error("No student records could be extracted from the JSON file.");
+        throw new Error("No student records found");
       }
 
       students = records;
@@ -853,7 +843,7 @@
       errorMsg.textContent = "";
     } catch (error) {
       studentsLoadError = error && error.message ? error.message : "Unknown data-loading error.";
-      errorMsg.textContent = "Unable to load results. " + studentsLoadError + " Please check the data URL and try again.";
+      errorMsg.textContent = "Result Will be Available Shortly";
       console.error("JKBOSE student data loading error:", error);
     } finally {
       studentsLoading = false;
@@ -1042,7 +1032,7 @@
       if (!studentsLoading) loadStudentData();
       errorMsg.textContent = studentsLoading
         ? "Student result records are loading. Please wait..."
-        : (studentsLoadError ? "Unable to load results: " + studentsLoadError : "Student result records are not available yet. Please try again.");
+        : (studentsLoadError ? "Unable to load results. Student result records are not available yet. Please try again later.");
       return;
     }
 
@@ -1051,7 +1041,7 @@
     const captcha = normalize(captchaInput.value);
 
     if (roll && !/^\d{9}$/.test(roll)) {
-      errorMsg.textContent = "Please enter a valid 9-digit roll number.";
+      errorMsg.textContent = "Please enter a valid roll number.";
       rollInput.focus();
       return;
     }
